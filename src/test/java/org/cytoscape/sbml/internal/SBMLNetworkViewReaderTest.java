@@ -94,6 +94,18 @@ public class SBMLNetworkViewReaderTest {
 		assertEquals((Double) 0.01, attributes.get(SBMLNetworkViewReader.SBML_INITIAL_CONCENTRATION_ATTR, Double.class));
 	}
 
+	/** JSBML fails on this kinetic law if its debug logging is on, as it is by default in Cytoscape. */
+	@Test
+	public void testKineticLawWithTwoOperands() throws Exception {
+		CyNetworkReader reader = createReader(new File("src/test/resources/kineticLawTwoOperands.xml"));
+		reader.run(taskMonitor);
+		
+		CyNetwork network = reader.getNetworks()[0];
+		assertEquals(2, network.getNodeCount());
+		assertEquals(1, network.getEdgeCount());
+		assertNotNull(findNodeById("r", network));
+	}
+
 	private CyNode findNodeById(String sbmlId, CyNetwork network) {
 		for (CyNode node : network.getNodeList()) {
 			CyRow attributes = network.getRow(node);
