@@ -25,12 +25,17 @@ package org.cytoscape.sbml.internal;
  */
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+
+import javax.xml.stream.XMLStreamException;
 
 import org.cytoscape.ding.NetworkViewTestSupport;
 import org.cytoscape.io.read.CyNetworkReader;
@@ -143,6 +148,45 @@ public class SBMLNetworkViewReaderTest {
 		assertEquals((Double) 7.0, reaction.get("kineticLaw-k2", Double.class));
 		assertNull(network.getDefaultNodeTable().getColumn("kineticLaw-k2-units"));
 		assertNull(network.getDefaultNodeTable().getColumn("kineticLaw-k3"));
+	}
+
+	@Test
+	public void testExternalEntityIsNotRead() throws Exception {
+		File secret = File.createTempFile("sbml", ".txt");
+		try {
+			Files.write(secret.toPath(), "SECRET".getBytes("UTF-8"));
+			String notes = readNotesWithEntity("<!ENTITY e SYSTEM \"" + secret.toURI() + "\">");
+			assertFalse(notes, notes.contains("SECRET"));
+		} finally {
+			secret.delete();
+		}
+	}
+
+	@Test
+	public void testInternalEntityIsNotExpanded() throws Exception {
+		String notes = readNotesWithEntity("<!ENTITY e \"EXPANDED\">");
+		assertFalse(notes, notes.contains("EXPANDED"));
+	}
+
+	@Test
+	public void testDoctypeWithoutEntitiesIsAccepted() throws Exception {
+		String xml = "<!DOCTYPE sbml SYSTEM \"file:/does/not/exist.dtd\">" + sbmlWithNotes("text");
+		assertTrue(SBMLNetworkViewReader.readDocument(xml).getModel().getNotesString().contains("text"));
+	}
+
+	/** Returns the notes, or an empty string if the parser rejects the file, which is fine too. */
+	private static String readNotesWithEntity(String declaration) {
+		try {
+			String xml = "<!DOCTYPE sbml [" + declaration + "]>" + sbmlWithNotes("&e;");
+			return SBMLNetworkViewReader.readDocument(xml).getModel().getNotesString();
+		} catch (XMLStreamException e) {
+			return "";
+		}
+	}
+
+	private static String sbmlWithNotes(String text) {
+		return "<sbml xmlns=\"http://www.sbml.org/sbml/level3/version1/core\" level=\"3\" version=\"1\"><model id=\"m\"><notes>"
+				+ "<p xmlns=\"http://www.w3.org/1999/xhtml\">" + text + "</p></notes></model></sbml>";
 	}
 
 	private CyNode findNodeById(String sbmlId, CyNetwork network) {

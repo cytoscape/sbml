@@ -28,9 +28,14 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.HashMap;
 import java.util.Map;
+
+import javax.xml.stream.XMLEventReader;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamException;
 
 import org.cytoscape.io.read.CyNetworkReader;
 import org.cytoscape.model.CyEdge;
@@ -42,7 +47,6 @@ import org.cytoscape.view.model.CyNetworkView;
 import org.cytoscape.view.model.CyNetworkViewFactory;
 import org.cytoscape.work.AbstractTask;
 import org.cytoscape.work.TaskMonitor;
-import org.sbml.jsbml.JSBML;
 import org.sbml.jsbml.KineticLaw;
 import org.sbml.jsbml.LocalParameter;
 import org.sbml.jsbml.Model;
@@ -51,6 +55,9 @@ import org.sbml.jsbml.Reaction;
 import org.sbml.jsbml.SBMLDocument;
 import org.sbml.jsbml.Species;
 import org.sbml.jsbml.SpeciesReference;
+import org.sbml.jsbml.xml.stax.SBMLReader;
+
+import com.ctc.wstx.stax.WstxInputFactory;
 
 public class SBMLNetworkViewReader extends AbstractTask implements CyNetworkReader {
 	private static final int BUFFER_SIZE = 16384;
@@ -101,7 +108,7 @@ public class SBMLNetworkViewReader extends AbstractTask implements CyNetworkRead
 	@SuppressWarnings("deprecation")
 	public void run(TaskMonitor taskMonitor) throws Exception {
 		String xml = readString(stream);
-		SBMLDocument document = JSBML.readSBMLFromString(xml);
+		SBMLDocument document = readDocument(xml);
 		
 		network = networkFactory.createNetwork();
 		//view = viewFactory.getNetworkView(network);
@@ -227,6 +234,27 @@ public class SBMLNetworkViewReader extends AbstractTask implements CyNetworkRead
 	private <T> void checkSchema(CyRow attributes, String attributeName, Class<T> type) {
 		if (attributes.getTable().getColumn(attributeName) == null)
 			attributes.getTable().createColumn(attributeName, type, false);
+	}
+
+	/**
+	 * Parses SBML with DTDs and external entities turned off, so that a file cannot make Cytoscape read local files
+	 * or fetch URLs.
+	 * <p>
+	 * JSBML's own methods try to turn these off too, but they first set "com.ctc.wstx.maxElementDepth". Cytoscape's
+	 * Woodstox (4.0.5) does not know that property and throws an exception, which JSBML ignores, skipping the rest of
+	 * the settings. So do not use JSBML.readSBMLFromString() or similar here.
+	 */
+	static SBMLDocument readDocument(String xml) throws XMLStreamException {
+		XMLInputFactory factory = new WstxInputFactory();
+		factory.setProperty(XMLInputFactory.SUPPORT_DTD, Boolean.FALSE);
+		factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
+		
+		XMLEventReader reader = factory.createXMLEventReader(new StringReader(xml));
+		try {
+			return new SBMLReader().readSBML(reader);
+		} finally {
+			reader.close();
+		}
 	}
 
 	private static String readString(InputStream source) throws IOException {
