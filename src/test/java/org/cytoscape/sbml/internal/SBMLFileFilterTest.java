@@ -24,14 +24,17 @@ package org.cytoscape.sbml.internal;
  * #L%
  */
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.charset.StandardCharsets;
 
 import org.cytoscape.io.CyFileFilter;
 import org.cytoscape.io.DataCategory;
@@ -70,5 +73,32 @@ public class SBMLFileFilterTest {
 		File file = new File("src/test/resources/BIOMD0000000003.xml");
 		assertTrue(filter.accepts(new FileInputStream(file), DataCategory.NETWORK));
 		assertTrue(filter.accepts(file.toURI(), DataCategory.NETWORK));
+	}
+
+	@Test
+	public void testAcceptSBMLAfterLongComment() {
+		StringBuilder comment = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<!--\n");
+		for (int i = 0; i < 500; i++)
+			comment.append("licence\n");
+		assertTrue(accepts(comment + "-->\n<sbml xmlns='http://www.sbml.org/sbml/level3/version1/core'/>"));
+	}
+
+	@Test
+	public void testAcceptPrefixAndDoctype() {
+		assertTrue(accepts("<!DOCTYPE sbml SYSTEM 'file:/does/not/exist.dtd'>"
+				+ "<s:sbml xmlns:s='http://www.sbml.org/sbml/level1'/>"));
+	}
+
+	@Test
+	public void testRejectOtherFiles() {
+		assertFalse(accepts(""));
+		assertFalse(accepts("A\tpp\tB\n"));
+		assertFalse(accepts("<graph xmlns='http://www.cs.rpi.edu/XGMML'/>"));
+		// Mentions SBML, but is something else
+		assertFalse(accepts("<rdf xmlns:s='http://www.sbml.org/sbml/level2'/>"));
+	}
+
+	private boolean accepts(String content) {
+		return filter.accepts(new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)), DataCategory.NETWORK);
 	}
 }

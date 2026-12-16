@@ -24,14 +24,16 @@ package org.cytoscape.sbml.internal;
  * #L%
  */
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.URL;
 import java.util.HashSet;
 import java.util.Set;
+
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 
 import org.cytoscape.io.CyFileFilter;
 import org.cytoscape.io.DataCategory;
@@ -43,7 +45,7 @@ public class SBMLFileFilter implements CyFileFilter {
 	
 	private static final String SBML_XML_NAMESPACE = "http://www.sbml.org/sbml/"; //$NON-NLS-1$
 
-	private static final int DEFAULT_LINES_TO_CHECK = 20;
+	private static final String SBML_ROOT_ELEMENT = "sbml"; //$NON-NLS-1$
 
 	private final StreamUtil streamUtil;
 	private final Set<String> extensions;
@@ -81,17 +83,25 @@ public class SBMLFileFilter implements CyFileFilter {
 		return streamUtil.getInputStream(url);
 	}
 
-	private boolean checkHeader(InputStream stream) throws IOException {
-		BufferedReader reader = new BufferedReader(new InputStreamReader(stream));
-		int linesToCheck = DEFAULT_LINES_TO_CHECK;
-		while (linesToCheck > 0) {
-			String line = reader.readLine();
-			if (line != null && line.contains(SBML_XML_NAMESPACE)) {
-				return true;
+	/** Returns whether the root element is SBML, however much comes before it. */
+	private static boolean checkHeader(InputStream stream) throws IOException {
+		try {
+			XMLStreamReader reader = SBMLNetworkViewReader.createXMLInputFactory().createXMLStreamReader(stream);
+			try {
+				while (reader.hasNext()) {
+					if (reader.next() == XMLStreamConstants.START_ELEMENT) {
+						String namespace = reader.getNamespaceURI();
+						return SBML_ROOT_ELEMENT.equals(reader.getLocalName()) && namespace != null
+								&& namespace.startsWith(SBML_XML_NAMESPACE);
+					}
+				}
+				return false;
+			} finally {
+				reader.close();
 			}
-			linesToCheck--;
+		} catch (XMLStreamException e) {
+			return false; // Not XML
 		}
-		return false;
 	}
 
 	@Override
