@@ -26,6 +26,7 @@ package org.cytoscape.sbml.internal;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -104,6 +105,44 @@ public class SBMLNetworkViewReaderTest {
 		assertEquals(2, network.getNodeCount());
 		assertEquals(1, network.getEdgeCount());
 		assertNotNull(findNodeById("r", network));
+	}
+
+	@Test
+	public void testKineticLawParameters() throws Exception {
+		CyNetworkReader reader = createReader(new File("src/test/resources/BIOMD0000000003.xml"));
+		reader.run(taskMonitor);
+		CyNetwork network = reader.getNetworks()[0];
+		
+		// Two parameters in one reaction, neither with a name
+		CyRow reaction7 = network.getRow(findNodeById("reaction7", network));
+		assertEquals((Double) 0.005, reaction7.get("kineticLaw-K4", Double.class));
+		assertEquals((Double) 0.5, reaction7.get("kineticLaw-V4", Double.class));
+		
+		// Ids that differ only in case
+		CyRow reaction2 = network.getRow(findNodeById("reaction2", network));
+		CyRow reaction3 = network.getRow(findNodeById("reaction3", network));
+		assertEquals((Double) 0.01, reaction2.get("kineticLaw-kd", Double.class));
+		assertNull(reaction2.get("kineticLaw-Kd (2)", Double.class));
+		assertEquals((Double) 0.02, reaction3.get("kineticLaw-Kd (2)", Double.class));
+		assertNull(reaction3.get("kineticLaw-kd", Double.class));
+		
+		// No units in this file, so no units columns
+		assertNull(network.getDefaultNodeTable().getColumn("kineticLaw-K4-units"));
+	}
+
+	@Test
+	public void testKineticLawParameterUnitsAndUnsetValue() throws Exception {
+		CyNetworkReader reader = createReader(new File("src/test/resources/kineticLawParameters.xml"));
+		reader.run(taskMonitor);
+		CyNetwork network = reader.getNetworks()[0];
+		
+		CyRow reaction = network.getRow(findNodeById("r", network));
+		// Both have the same name, so only the ids tell them apart
+		assertEquals((Double) 1.0, reaction.get("kineticLaw-k1", Double.class));
+		assertEquals("dimensionless", reaction.get("kineticLaw-k1-units", String.class));
+		assertEquals((Double) 7.0, reaction.get("kineticLaw-k2", Double.class));
+		assertNull(network.getDefaultNodeTable().getColumn("kineticLaw-k2-units"));
+		assertNull(network.getDefaultNodeTable().getColumn("kineticLaw-k3"));
 	}
 
 	private CyNode findNodeById(String sbmlId, CyNetwork network) {

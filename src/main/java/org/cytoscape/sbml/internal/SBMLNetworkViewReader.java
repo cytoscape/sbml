@@ -128,6 +128,8 @@ public class SBMLNetworkViewReader extends AbstractTask implements CyNetworkRead
 			}
 		}
 		
+		Map<String, String> parameterLabels = new HashMap<String, String>();
+		
 		// Create a node for each Reaction
 		Map<String, CyNode> reactionsById = new HashMap<String, CyNode>();
 		for (Reaction reaction : model.getListOfReactions()) {
@@ -171,22 +173,44 @@ public class SBMLNetworkViewReader extends AbstractTask implements CyNetworkRead
 			KineticLaw law = reaction.getKineticLaw();
 			if (law != null) {
 				for (LocalParameter parameter : law.getListOfParameters()) {
-					String parameterName = parameter.getName();
-					String key = String.format(KINETIC_LAW_ATTR_TEMPLATE, parameterName);
-					checkSchema(attributes, key, Double.class);
-					attributes.set(key, parameter.getValue());
-					
-					String units = parameter.getUnits();
-					if (units != null) {
-						String unitsKey = String.format(KINETIC_LAW_UNITS_ATTR_TEMPLATE, parameterName);
+					String label = getParameterLabel(parameter, parameterLabels);
+					if (parameter.isSetValue()) {
+						String key = String.format(KINETIC_LAW_ATTR_TEMPLATE, label);
+						checkSchema(attributes, key, Double.class);
+						attributes.set(key, parameter.getValue());
+					}
+					if (parameter.isSetUnits()) {
+						String unitsKey = String.format(KINETIC_LAW_UNITS_ATTR_TEMPLATE, label);
 						checkSchema(attributes, unitsKey, String.class);
-						attributes.set(unitsKey, units);
+						attributes.set(unitsKey, parameter.getUnits());
 					}
 				}
 			}
 		}
 	}
 	
+	/**
+	 * Returns the label that identifies a kinetic law parameter in column names. This is its id, because the name is
+	 * optional and need not be unique. Column names ignore case but SBML ids do not, so if an id differs only in case
+	 * from an earlier one (e.g. "kd" and "Kd"), it gets a number: "Kd (2)".
+	 * 
+	 * @param labelsById the labels used so far in this model; a new label is added to it
+	 */
+	private static String getParameterLabel(LocalParameter parameter, Map<String, String> labelsById) {
+		String id = parameter.getId();
+		String label = labelsById.get(id);
+		if (label == null) {
+			int sameIgnoringCase = 0;
+			for (String otherId : labelsById.keySet()) {
+				if (otherId.equalsIgnoreCase(id))
+					sameIgnoringCase++;
+			}
+			label = sameIgnoringCase == 0 ? id : id + " (" + (sameIgnoringCase + 1) + ")";
+			labelsById.put(id, label);
+		}
+		return label;
+	}
+
 	private void checkEdgeSchema(CyRow attributes) {
 		checkSchema(attributes, INTERACTION_TYPE_ATTR, String.class);
 	}
