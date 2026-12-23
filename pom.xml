@@ -107,7 +107,8 @@
 						<!-- split-package: take only our own classes in org.apache.log4j, not those in pax-logging-api -->
 						<Private-Package>${bundle.namespace}.*,org.apache.log4j;-split-package:=first</Private-Package>
 						<Bundle-Activator>${bundle.namespace}.CyActivator</Bundle-Activator>
-						<Embed-Dependency>*;scope=runtime|compile</Embed-Dependency>
+						<!-- Only org.w3c.util.DateParser is used from Jigsaw -->
+						<Embed-Dependency>jigsaw;inline=org/w3c/util/**,*;scope=runtime|compile;artifactId=!jigsaw</Embed-Dependency>
 						<Embed-Transitive>true</Embed-Transitive>
 						<!-- JSBML must use our own org.apache.log4j.Logger, not the one from pax-logging -->
 						<Import-Package>!org.apache.log4j,*;resolution:=optional</Import-Package>
@@ -199,8 +200,7 @@
 			<groupId>cytoscape-temp</groupId>
 			<artifactId>jigsaw</artifactId>
 			<version>2.2.6</version>
-			<!-- eventually this will be removed from cytoscape core -->
-			<scope>provided</scope>
+			<!-- embedded: no longer exported by third-party (CYTOSCAPE-13093) -->
 		</dependency>
 		<dependency>
 			<groupId>cytoscape-temp</groupId>
@@ -213,8 +213,7 @@
 			<groupId>cytoscape-temp</groupId>
 			<artifactId>staxmate</artifactId>
 			<version>2.0.0</version>
-			<!-- eventually this will be removed from cytoscape core -->
-			<scope>provided</scope>
+			<!-- embedded: no longer exported by third-party (CYTOSCAPE-13093) -->
 		</dependency>
 		<dependency>
 			<groupId>cytoscape-temp</groupId>
