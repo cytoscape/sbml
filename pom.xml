@@ -111,7 +111,8 @@
 						<Embed-Dependency>jigsaw;inline=org/w3c/util/**,*;scope=runtime|compile;artifactId=!jigsaw</Embed-Dependency>
 						<Embed-Transitive>true</Embed-Transitive>
 						<!-- JSBML must use our own org.apache.log4j.Logger, not the one from pax-logging -->
-						<Import-Package>!org.apache.log4j,*;resolution:=optional</Import-Package>
+						<!-- XStream is only used by JSBML's online validator, which we don't call -->
+						<Import-Package>!org.apache.log4j,!com.thoughtworks.xstream.*,*;resolution:=optional</Import-Package>
 					</instructions>
 				</configuration>
 			</plugin>
@@ -219,13 +220,6 @@
 			<groupId>cytoscape-temp</groupId>
 			<artifactId>woodstox-core-lgpl</artifactId>
 			<version>4.0.5</version>
-			<!-- eventually this will be removed from cytoscape core -->
-			<scope>provided</scope>
-		</dependency>
-		<dependency>
-			<groupId>cytoscape-temp</groupId>
-			<artifactId>xstream</artifactId>
-			<version>1.3.1</version>
 			<!-- eventually this will be removed from cytoscape core -->
 			<scope>provided</scope>
 		</dependency>
